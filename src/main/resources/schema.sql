@@ -38,11 +38,10 @@ CREATE TABLE IF NOT EXISTS after_sales_ticket (
     last_reply TEXT,
     version INT NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ticket_order_id (order_id),
+    INDEX idx_ticket_user_id (user_id)
 );
-
-CREATE INDEX IF NOT EXISTS idx_ticket_order_id ON after_sales_ticket(order_id);
-CREATE INDEX IF NOT EXISTS idx_ticket_user_id ON after_sales_ticket(user_id);
 
 CREATE TABLE IF NOT EXISTS agent_checkpoint (
     checkpoint_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -61,10 +60,9 @@ CREATE TABLE IF NOT EXISTS agent_checkpoint (
     pending_tool_args_json TEXT,
     status VARCHAR(16) NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_checkpoint_ticket_id (ticket_id)
 );
-
-CREATE INDEX IF NOT EXISTS idx_checkpoint_ticket_id ON agent_checkpoint(ticket_id);
 
 CREATE TABLE IF NOT EXISTS approval_task (
     approval_id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -80,11 +78,10 @@ CREATE TABLE IF NOT EXISTS approval_task (
     expire_time DATETIME NOT NULL,
     version INT NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_approval_ticket_id (ticket_id),
+    INDEX idx_approval_expire_time (expire_time)
 );
-
-CREATE INDEX IF NOT EXISTS idx_approval_ticket_id ON approval_task(ticket_id);
-CREATE INDEX IF NOT EXISTS idx_approval_expire_time ON approval_task(expire_time);
 
 CREATE TABLE IF NOT EXISTS execution_ledger (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -98,11 +95,10 @@ CREATE TABLE IF NOT EXISTS execution_ledger (
     retry_count INT NOT NULL DEFAULT 0,
     last_error VARCHAR(255),
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ledger_ticket_id (ticket_id),
+    INDEX idx_ledger_approval_id (approval_id)
 );
-
-CREATE INDEX IF NOT EXISTS idx_ledger_ticket_id ON execution_ledger(ticket_id);
-CREATE INDEX IF NOT EXISTS idx_ledger_approval_id ON execution_ledger(approval_id);
 
 CREATE TABLE IF NOT EXISTS audit_log (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -111,7 +107,6 @@ CREATE TABLE IF NOT EXISTS audit_log (
     event_type VARCHAR(64) NOT NULL,
     detail TEXT NOT NULL,
     latency_ms BIGINT NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_audit_ticket_id (ticket_id)
 );
-
-CREATE INDEX IF NOT EXISTS idx_audit_ticket_id ON audit_log(ticket_id);
