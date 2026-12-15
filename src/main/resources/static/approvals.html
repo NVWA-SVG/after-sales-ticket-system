@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小红书虚拟课件 · 主管人工审批工作台 (HITL)</title>
+    <style>
+        :root {
+            --bg: #f7f8fb;
+            --card: #ffffff;
+            --border: #e6e8ef;
+            --text: #1e293b;
+            --muted: #64748b;
+            --primary: #4f46e5;
+            --primary-soft: #eef2ff;
+            --success: #059669;
+            --success-soft: #ecfdf5;
+            --warn: #d97706;
+            --warn-soft: #fffbeb;
+            --danger: #dc2626;
+            --danger-soft: #fef2f2;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+
+        /* Topbar */
+        .topbar {
+            position: sticky; top: 0; z-index: 20;
+            background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(8px);
+            border-bottom: 1px solid var(--border); padding: 12px 28px;
+            display: flex; justify-content: space-between; align-items: center; gap: 16px;
+        }
+        .brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; color: #0f172a; }
+        .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success); }
+        .top-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .chip {
+            font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+            border: 1px solid var(--border); background: #fff; color: var(--muted);
+        }
+        .chip.ok { background: var(--success-soft); color: var(--success); border-color: #a7f3d0; }
+        .chip.warn { background: var(--warn-soft); color: #b45309; border-color: #fde68a; }
+        .chip.danger { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+        .chip.primary { background: var(--primary-soft); color: var(--primary); border-color: #c7d2fe; }
+        .chip.mono { font-family: ui-monospace, Consolas, monospace; }
+        .nav-link {
+            text-decoration: none; font-size: 13px; font-weight: 600;
+            padding: 7px 14px; border-radius: 9px; border: 1px solid var(--border);
+            background: #fff; color: #334155; transition: all .15s;
+        }
+        .nav-link:hover { background: #f8fafc; border-color: #cbd5e1; color: #0f172a; }
+
+        /* Page & Card */
+        .page { max-width: 1200px; margin: 22px auto 40px; padding: 0 20px; display: grid; gap: 16px; }
+        .card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 14px; padding: 16px 20px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+        }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 12px; flex-wrap: wrap; }
+        .card-title { font-size: 14px; font-weight: 700; color: #0f172a; }
+        .card-hint { font-size: 12px; color: var(--muted); }
+
+        /* KPI Strip */
+        .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+        .kpi-card {
+            background: #fff; border: 1px solid var(--border); border-radius: 12px;
+            padding: 13px 16px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+        }
+        .kpi-label { font-size: 12px; color: var(--muted); }
+        .kpi-val { font-size: 24px; font-weight: 800; color: #0f172a; margin-top: 2px; }
+
+        /* Compact 5-Step Horizontal Stepper */
+        .stepper { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; position: relative; }
+        .step { display: flex; flex-direction: column; align-items: center; text-align: center; position: relative; padding: 4px; }
+        .step::before { content: ""; position: absolute; top: 16px; left: 50%; width: 100%; height: 2px; background: #e2e8f0; z-index: 0; }
+        .step:last-child::before { display: none; }
+        .step-circle {
+            width: 26px; height: 26px; border-radius: 50%; z-index: 1;
+            display: grid; place-items: center; font-size: 11px; font-weight: 700;
+            background: #f1f5f9; color: #64748b; border: 2px solid #e2e8f0; transition: all .25s ease;
+        }
+        .step-label { font-size: 12px; font-weight: 600; color: #334155; margin-top: 7px; }
+        .step-sub { font-size: 11px; color: var(--muted); margin-top: 2px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .step.active .step-circle { background: var(--primary); color: #fff; border-color: #c7d2fe; box-shadow: 0 0 0 4px rgba(79,70,229,0.14); }
+        .step.active .step-sub { color: var(--primary); font-weight: 600; }
+        .step.done::before { background: #6ee7b7; }
+        .step.done .step-circle { background: var(--success); color: #fff; border-color: #a7f3d0; }
+        .step.done .step-sub { color: var(--success); }
+        .step.rejected .step-circle { background: var(--danger); color: #fff; border-color: #fecaca; }
+        .step.rejected .step-sub { color: var(--danger); font-weight: 600; }
+
+        /* Controls & Buttons */
+        .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .filter-pills { display: flex; gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 10px; }
+        .filter-pill {
+            border: none; background: transparent; color: var(--muted);
+            padding: 5px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+        }
+        .filter-pill.active { background: #fff; color: #0f172a; box-shadow: 0 1px 3px rgba(15,23,42,0.08); }
+
+        button {
+            border: none; border-radius: 9px; padding: 8px 14px; font-size: 12.5px; font-weight: 600;
+            cursor: pointer; transition: all .15s; font-family: inherit;
+        }
+        button.primary { background: var(--primary); color: #fff; }
+        button.primary:hover { background: #4338ca; }
+        button.approve { background: var(--success); color: #fff; }
+        button.approve:hover { background: #047857; }
+        button.reject { background: var(--danger-soft); color: var(--danger); border: 1px solid #fecaca; }
+        button.reject:hover { background: #fee2e2; }
+        button.mini { padding: 5px 10px; font-size: 12px; background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; border-radius: 7px; }
+        button.mini:hover { background: #e2e8f0; }
+
+        input[type="number"], input[type="text"] {
+            padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px;
+            font-family: inherit; color: var(--text); background: #fff;
+        }
+        input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,0.08); }
+        code { background: #f1f5f9; padding: 2px 6px; border-radius: 5px; font-size: 12px; color: #0f172a; font-family: ui-monospace, Consolas, monospace; }
+
+        /* Card-based Approval Queue */
+        .approval-list { display: grid; gap: 14px; }
+        .ap-card {
+            border: 1px solid var(--border); border-radius: 12px; background: #fff;
+            padding: 16px 18px; transition: border-color .15s, box-shadow .15s;
+        }
+        .ap-card.is-pending { border-left: 4px solid var(--warn); background: #fffefb; }
+        .ap-card:hover { box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05); }
+
+        .ap-head {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+            padding-bottom: 12px; border-bottom: 1px solid #f1f5f9; margin-bottom: 14px;
+        }
+        .ap-head-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .ap-id { font-size: 15px; font-weight: 800; color: #0f172a; }
+        .ap-ticket { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+
+        .ap-body { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; align-items: start; }
+        .evidence-box {
+            background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+        }
+        .section-label { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.02em; margin-bottom: 6px; }
+        .evidence-text { font-size: 13px; color: #334155; line-height: 1.65; }
+        .param-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+        .param-tag {
+            font-size: 12px; padding: 4px 10px; border-radius: 8px;
+            background: #fff; border: 1px solid var(--border); color: #0f172a;
+        }
+        .param-tag span { color: var(--muted); margin-right: 4px; }
+
+        .action-box {
+            background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .action-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+        .preset-row { display: flex; gap: 6px; flex-wrap: wrap; }
+        .decision-summary { font-size: 13px; color: #334155; display: grid; gap: 6px; }
+        .empty-state {
+            text-align: center; color: var(--muted); padding: 36px 20px;
+            background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; font-size: 13.5px;
+        }
+
+        /* Bottom Tabs & Tables */
+        .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px; }
+        .tab-btn { background: transparent; color: var(--muted); padding: 6px 12px; border-radius: 8px; font-size: 13px; }
+        .tab-btn.active { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+        .tab-badge { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 999px; font-size: 11px; background: #e2e8f0; color: #334155; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th { background: #f8fafc; color: #475569; font-weight: 700; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+        td { padding: 11px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+        tr:hover td { background: #fafbff; }
+
+        .toast {
+            position: fixed; right: 24px; bottom: 24px; z-index: 50;
+            padding: 12px 18px; border-radius: 12px; font-size: 13px; font-weight: 600;
+            background: #0f172a; color: #fff; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.2);
+            display: none; max-width: 440px;
+        }
+
+        @media (max-width: 960px) {
+            .kpi-grid, .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .step::before { display: none; }
+            .ap-body { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">
+        <span class="brand-dot"></span>
+        <span>小红书虚拟课件 · 主管人工审批工作台 (HITL)</span>
+    </div>
+    <div class="top-right">
+        <span id="supervisorAuthBadge" class="chip">认证中...</span>
+        <span id="traceMeta" class="chip mono">TraceId: -</span>
+        <a class="nav-link" href="/">← 返回买家售后窗口</a>
+    </div>
+</header>
+
+<main class="page">
+    <section class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">待人工审批</div><div class="kpi-val" id="kpiPending" style="color:#d97706;">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">已审批通过</div><div class="kpi-val" id="kpiApproved" style="color:#059669;">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">已驳回 / 超时</div><div class="kpi-val" id="kpiClosed" style="color:#dc2626;">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">幂等执行流水</div><div class="kpi-val" id="kpiLedgers" style="color:#4f46e5;">0</div></div>
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <div class="card-title">审批与幂等执行流程视图</div>
+            <div class="card-hint">展示锁包短事务、乐观锁更新、异步幂等打款与快照恢复的实时流转</div>
+        </div>
+        <div class="stepper">
+            <div class="step" id="ap-1">
+                <div class="step-circle">1</div>
+                <div class="step-label">加载审批单</div>
+                <div class="step-sub" id="ap-desc-1">待命</div>
+            </div>
+            <div class="step" id="ap-2">
+                <div class="step-circle">2</div>
+                <div class="step-label">分布式锁</div>
+                <div class="step-sub" id="ap-desc-2">待命</div>
+            </div>
+            <div class="step" id="ap-3">
+                <div class="step-circle">3</div>
+                <div class="step-label">短事务+乐观锁</div>
+                <div class="step-sub" id="ap-desc-3">待命</div>
+            </div>
+            <div class="step" id="ap-4">
+                <div class="step-circle">4</div>
+                <div class="step-label">异步幂等执行</div>
+                <div class="step-sub" id="ap-desc-4">待命</div>
+            </div>
+            <div class="step" id="ap-5">
+                <div class="step-circle">5</div>
+                <div class="step-label">快照恢复通知</div>
+                <div class="step-sub" id="ap-desc-5">待命</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">审批任务队列</div>
+                <div class="card-hint">高危动作在 AOP 拦截后原子挂起至此，主管可核查证据链并支持改参放行或驳回</div>
+            </div>
+            <div class="toolbar">
+                <div class="filter-pills">
+                    <button class="filter-pill active" id="filterAll" onclick="setFilter('ALL')">全部 (<span id="cntAll">0</span>)</button>
+                    <button class="filter-pill" id="filterPending" onclick="setFilter('PENDING')">待审批 (<span id="cntPending">0</span>)</button>
+                    <button class="filter-pill" id="filterDone" onclick="setFilter('DONE')">已处理 (<span id="cntDone">0</span>)</button>
+                </div>
+                <button class="primary" onclick="loadAll()">刷新数据</button>
+            </div>
+        </div>
+        <div id="approvalList" class="approval-list"></div>
+    </section>
+
+    <section class="card">
+        <div class="tabs">
+            <button class="tab-btn active" id="tabBtnLedger" onclick="switchBottomTab('ledger')">
+                资金与交付幂等流水 (execution_ledger) <span class="tab-badge" id="ledgerCount">0</span>
+            </button>
+            <button class="tab-btn" id="tabBtnAudit" onclick="switchBottomTab('audit')">
+                安全与审计日志 (audit_log) <span class="tab-badge" id="auditCount">0</span>
+            </button>
+        </div>
+
+        <div id="panelLedger" style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>幂等键 (UNIQUE)</th>
+                        <th>动作</th>
+                        <th>终审金额</th>
+                        <th>执行状态</th>
+                        <th>外部流水号</th>
+                        <th>重试次数</th>
+                    </tr>
+                </thead>
+                <tbody id="ledgerBody"></tbody>
+            </table>
+        </div>
+
+        <div id="panelAudit" style="display:none; overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>事件类型</th>
+                        <th>工单</th>
+                        <th>详情摘要</th>
+                        <th>耗时</th>
+                        <th>时间</th>
+                    </tr>
+                </thead>
+                <tbody id="auditBody"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script>
+let supervisorJwtToken = '';
+let cachedTasks = [];
+let cachedAudit = { ledgers: [], checkpoints: [], logs: [] };
+let currentFilter = 'ALL';
+
+function escHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function showToast(msg, isError = false) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.style.background = isError ? '#991b1b' : '#0f172a';
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, 3600);
+}
+
+function updateTrace(res) {
+    const trace = res.headers.get('X-Trace-Id');
+    if (trace) {
+        document.getElementById('traceMeta').textContent = `TraceId: ${trace}`;
+    }
+}
+
+function setApNode(idx, state, subText) {
+    const node = document.getElementById(`ap-${idx}`);
+    const desc = document.getElementById(`ap-desc-${idx}`);
+    node.className = `step ${state || ''}`.trim();
+    if (subText) desc.textContent = subText;
+}
+
+function statusPill(status) {
+    if (status === 'PENDING') return `<span class="chip warn">PENDING · 待审批</span>`;
+    if (status === 'APPROVED' || status === 'SUCCESS') return `<span class="chip ok">${escHtml(status)}</span>`;
+    if (status === 'REJECTED' || status === 'EXPIRED' || status === 'FAILED') return `<span class="chip danger">${escHtml(status)}</span>`;
+    return `<span class="chip">${escHtml(status)}</span>`;
+}
+
+function actionLabel(actionType) {
+    if (actionType === 'REFUND') return '退款申请';
+    if (actionType === 'REISSUE_DELIVERY') return '补发网盘链接';
+    if (actionType === 'REISSUE_COUPON') return '补偿优惠券';
+    return actionType || '高危动作';
+}
+
+function formatProposedTags(proposed) {
+    if (!proposed || typeof proposed !== 'object') return '';
+    const labels = {
+        orderId: '订单',
+        amount: '建议金额',
+        reason: '申请原因',
+        targetGrade: '目标年级'
+    };
+    return Object.entries(proposed).map(([k, v]) => {
+        const keyText = labels[k] || k;
+        const valText = k === 'amount' ? `¥${Number(v).toFixed(2)}` : String(v);
+        return `<span class="param-tag"><span>${escHtml(keyText)}:</span><strong>${escHtml(valText)}</strong></span>`;
+    }).join('');
+}
+
+function formatDecisionSummary(task) {
+    if (task.status === 'REJECTED') {
+        return `<div class="decision-summary">
+            <div><strong>处理结果：</strong><span style="color:#dc2626;font-weight:700;">已驳回</span></div>
+            <div><strong>驳回原因：</strong>${escHtml(task.rejectReason || '-')}</div>
+        </div>`;
+    }
+    if (task.status === 'EXPIRED') {
+        return `<div class="decision-summary">
+            <div><strong>处理结果：</strong><span style="color:#dc2626;font-weight:700;">超时自动关闭</span></div>
+            <div><strong>说明：</strong>${escHtml(task.rejectReason || '超过审批时限未处理')}</div>
+        </div>`;
+    }
+    let finalText = task.finalParamsJson || '-';
+    try {
+        const parsed = JSON.parse(task.finalParamsJson || '{}');
+        if (parsed.amount !== undefined) {
+            finalText = `终审放行 ¥${Number(parsed.amount).toFixed(2)}`;
+        } else if (parsed.targetGrade) {
+            finalText = `补发 ${parsed.targetGrade} 网盘链接`;
+        }
+    } catch (_) {}
+    return `<div class="decision-summary">
+        <div><strong>处理结果：</strong><span style="color:#059669;font-weight:700;">已同意放行</span></div>
+        <div><strong>终审参数：</strong><code>${escHtml(finalText)}</code></div>
+    </div>`;
+}
+
+function switchBottomTab(tab) {
+    const isLedger = tab === 'ledger';
+    document.getElementById('panelLedger').style.display = isLedger ? 'block' : 'none';
+    document.getElementById('panelAudit').style.display = isLedger ? 'none' : 'block';
+    document.getElementById('tabBtnLedger').classList.toggle('active', isLedger);
+    document.getElementById('tabBtnAudit').classList.toggle('active', !isLedger);
+}
+
+function setFilter(filter) {
+    currentFilter = filter;
+    document.getElementById('filterAll').classList.toggle('active', filter === 'ALL');
+    document.getElementById('filterPending').classList.toggle('active', filter === 'PENDING');
+    document.getElementById('filterDone').classList.toggle('active', filter === 'DONE');
+    renderApprovalCards();
+}
+
+async function ensureSupervisorToken() {
+    if (supervisorJwtToken) return supervisorJwtToken;
+    const res = await fetch('/api/v1/auth/token', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ userId: 9001, role: 'SUPERVISOR' })
+    });
+    updateTrace(res);
+    const data = await res.json();
+    supervisorJwtToken = data.token;
+    const badge = document.getElementById('supervisorAuthBadge');
+    badge.textContent = 'SUPERVISOR:9001';
+    badge.className = 'chip ok';
+    return supervisorJwtToken;
+}
+
+function setAmountValue(id, val) {
+    const input = document.getElementById(`amt-${id}`);
+    if (input) {
+        input.value = Number(val).toFixed(2);
+    }
+}
+
+function fillRejectReason(id, text) {
+    const input = document.getElementById(`reason-${id}`);
+    if (input) {
+        input.value = text;
+    }
+}
+
+function renderApprovalCards() {
+    const cpById = {};
+    for (const cp of (cachedAudit.checkpoints || [])) {
+        cpById[cp.checkpointId] = cp;
+    }
+
+    const filtered = cachedTasks.filter(t => {
+        if (currentFilter === 'PENDING') return t.status === 'PENDING';
+        if (currentFilter === 'DONE') return t.status !== 'PENDING';
+        return true;
+    });
+
+    const listEl = document.getElementById('approvalList');
+    if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="empty-state">当前筛选下暂无审批记录。可在 <a href="/" style="color:#4f46e5;font-weight:600;">买家售后窗口</a> 发起退款、补偿或换发网盘链接申请。</div>`;
+        return;
+    }
+
+    listEl.innerHTML = filtered.map(t => {
+        const isPending = t.status === 'PENDING';
+        let proposed = {};
+        try { proposed = JSON.parse(t.proposedParamsJson || '{}'); } catch (_) {}
+        const hasAmount = t.actionType !== 'REISSUE_DELIVERY' && proposed.amount !== undefined;
+        const defaultAmt = hasAmount ? Number(proposed.amount) : 0;
+        const cp = cpById[t.checkpointId];
+        const kvBadge = cp
+            ? `<span class="chip primary">KV 命中 ${(Number(cp.cachedPrefixRatio || 0) * 100).toFixed(1)}% · v${cp.stateVersion || 0}/e${cp.compactionEpoch || 0}</span>`
+            : '';
+
+        let actionBlock = '';
+        if (isPending) {
+            const amountControls = hasAmount ? `
+                <div class="action-row">
+                    <span style="font-size:12.5px;color:#475569;font-weight:600;">终审金额 ¥</span>
+                    <input id="amt-${t.approvalId}" type="number" step="0.01" min="0.01" value="${defaultAmt.toFixed(2)}" style="width:100px;">
+                    <button class="mini" onclick="setAmountValue(${t.approvalId}, ${defaultAmt})">原额</button>
+                    <button class="mini" onclick="setAmountValue(${t.approvalId}, ${defaultAmt / 2})">5折退</button>
+                    <button class="approve" style="margin-left:auto;" onclick="approveTask(${t.approvalId}, '${escHtml(t.actionType)}')">同意并执行</button>
+                </div>` : `
+                <div class="action-row">
+                    <span style="font-size:12.5px;color:#475569;">补发网盘链接免资金扣款，核查后可直接放行</span>
+                    <button class="approve" style="margin-left:auto;" onclick="approveTask(${t.approvalId}, '${escHtml(t.actionType)}')">同意补发链接</button>
+                </div>`;
+
+            actionBlock = `
+                <div class="action-box">
+                    <div class="section-label">主管终审操作</div>
+                    ${amountControls}
+                    <div class="action-row">
+                        <input id="reason-${t.approvalId}" type="text" value="课件已多次下载且无质量问题" style="flex:1;min-width:160px;" placeholder="填写驳回原因">
+                        <button class="reject" onclick="rejectTask(${t.approvalId})">驳回申请</button>
+                    </div>
+                    <div class="preset-row">
+                        <button class="mini" onclick="fillRejectReason(${t.approvalId}, '课件已多次下载且无质量问题')">已多次下载</button>
+                        <button class="mini" onclick="fillRejectReason(${t.approvalId}, '超出售后退换时效范围')">超出时效</button>
+                    </div>
+                </div>`;
+        } else {
+            actionBlock = `
+                <div class="action-box">
+                    <div class="section-label">终审归档记录</div>
+                    ${formatDecisionSummary(t)}
+                </div>`;
+        }
+
+        return `
+            <article class="ap-card ${isPending ? 'is-pending' : ''}">
+                <div class="ap-head">
+                    <div class="ap-head-left">
+                        <span class="ap-id">审批单 #${t.approvalId}</span>
+                        <span class="ap-ticket">关联工单 #${t.ticketId}</span>
+                        <span class="chip">${escHtml(actionLabel(t.actionType))}</span>
+                        ${statusPill(t.status)}
+                    </div>
+                    <div>${kvBadge}</div>
+                </div>
+                <div class="ap-body">
+                    <div class="evidence-box">
+                        <div class="section-label">AI 核查证据链与建议参数</div>
+                        <div class="evidence-text">${escHtml(t.evidenceSummary || '无摘要')}</div>
+                        <div class="param-tags">${formatProposedTags(proposed)}</div>
+                    </div>
+                    ${actionBlock}
+                </div>
+            </article>
+        `;
+    }).join('');
+}
+
+function renderAuditTables() {
+    const ledgers = cachedAudit.ledgers || [];
+    const logs = cachedAudit.logs || [];
+    document.getElementById('ledgerCount').textContent = ledgers.length;
+    document.getElementById('auditCount').textContent = logs.length;
+
+    const ledgerBody = document.getElementById('ledgerBody');
+    if (ledgers.length === 0) {
+        ledgerBody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#64748b;padding:24px;">暂无幂等执行流水。</td></tr>';
+    } else {
+        ledgerBody.innerHTML = ledgers.map(l => `
+            <tr>
+                <td>${l.id}</td>
+                <td><code>${escHtml(l.idempotencyKey)}</code></td>
+                <td><code>${escHtml(l.actionType)}</code></td>
+                <td><strong>¥${Number(l.amount || 0).toFixed(2)}</strong></td>
+                <td>${statusPill(l.execStatus)}</td>
+                <td>${l.externalTxNo ? `<code>${escHtml(l.externalTxNo)}</code>` : '-'}</td>
+                <td>${l.retryCount ?? 0}</td>
+            </tr>
+        `).join('');
+    }
+
+    const auditBody = document.getElementById('auditBody');
+    if (logs.length === 0) {
+        auditBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;padding:24px;">暂无安全与审计日志。</td></tr>';
+    } else {
+        auditBody.innerHTML = logs.map(log => {
+            const isSec = String(log.eventType || '').includes('SECURITY') || String(log.eventType || '').includes('REJECT');
+            const badge = isSec ? `<span class="chip danger">${escHtml(log.eventType)}</span>` : `<code>${escHtml(log.eventType)}</code>`;
+            return `
+                <tr>
+                    <td>${log.id}</td>
+                    <td>${badge}</td>
+                    <td>${log.ticketId ? `#${log.ticketId}` : '-'}</td>
+                    <td style="max-width:460px;word-break:break-word;">${escHtml(log.detail || '')}</td>
+                    <td>${log.latencyMs !== null && log.latencyMs !== undefined ? `${log.latencyMs}ms` : '-'}</td>
+                    <td style="white-space:nowrap;color:#64748b;">${escHtml((log.createdAt || '').replace('T', ' ').substring(0, 19))}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+}
+
+async function loadAll() {
+    const token = await ensureSupervisorToken();
+    const [res, auditRes] = await Promise.all([
+        fetch('/api/v1/approvals?status=ALL', {
+            headers: { 'Authorization': `Bearer ${token}` }
+        }),
+        fetch('/api/v1/audit/logs')
+    ]);
+    updateTrace(res);
+    cachedTasks = await res.json();
+    cachedAudit = await auditRes.json();
+
+    const pendingCount = cachedTasks.filter(t => t.status === 'PENDING').length;
+    const approvedCount = cachedTasks.filter(t => t.status === 'APPROVED').length;
+    const closedCount = cachedTasks.filter(t => t.status === 'REJECTED' || t.status === 'EXPIRED').length;
+    const doneCount = cachedTasks.length - pendingCount;
+
+    document.getElementById('kpiPending').textContent = pendingCount;
+    document.getElementById('kpiApproved').textContent = approvedCount;
+    document.getElementById('kpiClosed').textContent = closedCount;
+    document.getElementById('kpiLedgers').textContent = (cachedAudit.ledgers || []).length;
+    document.getElementById('cntAll').textContent = cachedTasks.length;
+    document.getElementById('cntPending').textContent = pendingCount;
+    document.getElementById('cntDone').textContent = doneCount;
+
+    if (pendingCount > 0) {
+        setApNode(1, 'active', `${pendingCount} 条待审`);
+    } else if (cachedTasks.length > 0) {
+        setApNode(1, 'done', '已清空');
+    }
+
+    renderApprovalCards();
+    renderAuditTables();
+}
+
+async function approveTask(id, actionType) {
+    const token = await ensureSupervisorToken();
+    const amtInput = document.getElementById(`amt-${id}`);
+    const body = { approverId: 9001 };
+    if (actionType !== 'REISSUE_DELIVERY' && amtInput) {
+        body.overrideParams = { amount: Number(amtInput.value) };
+    }
+
+    setApNode(1, 'done', `审批 #${id}`);
+    setApNode(2, 'active', '抢锁中');
+    setApNode(3, 'active', '短事务落账');
+
+    const res = await fetch(`/api/v1/approvals/${id}/approve`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(body)
+    });
+    updateTrace(res);
+    const data = await res.json();
+    if (!res.ok) {
+        setApNode(2, 'rejected', '已拦截');
+        showToast(data.message || '审批失败', true);
+        return;
+    }
+
+    setApNode(2, 'done', '已解锁');
+    setApNode(3, 'done', data.idempotencyKey);
+    setApNode(4, 'active', `¥${data.finalAmount}`);
+    showToast(`审批通过！幂等键=${data.idempotencyKey}，终审金额=¥${data.finalAmount}`);
+
+    setTimeout(async () => {
+        await loadAll();
+        setApNode(4, 'done', `已执行 ¥${data.finalAmount}`);
+        setApNode(5, 'done', '已通知买家');
+    }, 450);
+}
+
+async function rejectTask(id) {
+    const token = await ensureSupervisorToken();
+    const reasonEl = document.getElementById(`reason-${id}`);
+    const reason = reasonEl ? reasonEl.value.trim() : '';
+    if (!reason) {
+        showToast('请先填写驳回原因', true);
+        return;
+    }
+
+    setApNode(1, 'done', `驳回 #${id}`);
+    setApNode(2, 'active', '抢锁中');
+
+    const res = await fetch(`/api/v1/approvals/${id}/reject`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ approverId: 9001, rejectReason: reason })
+    });
+    updateTrace(res);
+    const data = await res.json();
+    if (!res.ok) {
+        setApNode(2, 'rejected', '失败');
+        showToast(data.message || '驳回失败', true);
+    } else {
+        setApNode(2, 'done', '已解锁');
+        setApNode(3, 'rejected', '已驳回');
+        setApNode(4, 'done', '已跳过');
+        setApNode(5, 'done', '已安抚买家');
+        showToast(`审批单 #${id} 已驳回并通知买家`);
+    }
+    loadAll();
+}
+
+window.addEventListener('pageshow', (e) => {
+    if (e.persisted) window.location.reload();
+});
+
+loadAll();
+</script>
+</body>
+</html>

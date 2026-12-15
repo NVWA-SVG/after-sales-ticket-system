@@ -1,0 +1,10 @@
+.tools/
+target/
+data/
+*.mv.db
+*.trace.db
+*.lock.db
+*.log
+.idea/
+*.iml
+.DS_Store

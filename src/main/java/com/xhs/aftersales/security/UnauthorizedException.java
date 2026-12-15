@@ -1,0 +1,7 @@
+package com.xhs.aftersales.security;
+
+public class UnauthorizedException extends RuntimeException {
+    public UnauthorizedException(String message) {
+        super(message);
+    }
+}

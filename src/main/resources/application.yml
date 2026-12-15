@@ -1,0 +1,53 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: after-sales-ticket-system
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  threads:
+    virtual:
+      enabled: true
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level [%X{traceId:-NO_TRACE}] %logger{36} - %msg%n"
+
+app:
+  agent:
+    llm-enabled: ${APP_AGENT_LLM_ENABLED:false}
+    max-reasoning-rounds: 4
+    max-coupon-amount: 50.00
+    refund-hard-limit-enabled: true
+  context:
+    compaction-threshold-rounds: ${APP_CONTEXT_COMPACTION_THRESHOLD_ROUNDS:6}
+    max-tool-result-chars: ${APP_CONTEXT_MAX_TOOL_RESULT_CHARS:100}
+  approval:
+    expire-seconds: ${APP_APPROVAL_EXPIRE_SECONDS:86400}
+    timeout-scan-fixed-delay-ms: ${APP_APPROVAL_SCAN_DELAY_MS:30000}
+  retry:
+    max-attempts: 3
+    base-backoff-ms: 150
+    stuck-threshold-seconds: ${APP_RETRY_STUCK_THRESHOLD_SECONDS:60}
+    stuck-scan-fixed-delay-ms: ${APP_RETRY_STUCK_SCAN_DELAY_MS:30000}
+  security:
+    jwt-enabled: ${APP_JWT_ENABLED:true}
+    jwt-secret: ${APP_JWT_SECRET:xhs-aftersales-jwt-secret-key-2026-prod-min32chars}
+    jwt-expire-seconds: 7200
