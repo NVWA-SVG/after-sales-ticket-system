@@ -55,39 +55,56 @@ $env:OPENAI_API_KEY = 'your-api-key'
 
 ```mermaid
 flowchart TD
-    subgraph UI["1. 前端双工作台 (浏览器)"]
-        U1["买家售后窗口 / (index.html)<br/>建单 · 对话 · 7步流程视图 · 历史工单恢复 · KV监控"]
-        U2["主管审批工作台 /approvals (approvals.html)<br/>审批卡片队列 · 改参同意或驳回 · 幂等流水 · 审计日志"]
+    subgraph UI["1. 前端双工作台"]
+        U1["买家售后窗口 index.html
+        建单 · 对话 · 7步流程视图 · 历史工单恢复 · KV监控"]
+        U2["主管审批工作台 approvals.html
+        审批卡片队列 · 改参同意或驳回 · 幂等流水 · 审计日志"]
     end
 
-    subgraph WEB["2. Web 接入与安全层 (Spring MVC)"]
-        W1["PageController + LocalStaticNoCacheFilter<br/>统一路由 / 与 /approvals · 禁缓存与自动清旧缓存"]
-        W2["TraceIdInterceptor<br/>全链路 traceId (MDC + X-Trace-Id)"]
-        W3["JwtAuthInterceptor + AuthController<br/>JWT 鉴权 · USER / SUPERVISOR 角色隔离"]
-        W4["TicketController / ApprovalController / GlobalExceptionHandler<br/>@Valid 参数校验 · 统一异常返回 · SSE 实时推送"]
+    subgraph WEB["2. Web 接入与安全层"]
+        W1["PageController + LocalStaticNoCacheFilter
+        统一路由 / 与 /approvals · 禁缓存与自动清旧缓存"]
+        W2["TraceIdInterceptor
+        全链路 traceId 追踪"]
+        W3["JwtAuthInterceptor + AuthController
+        JWT 鉴权 · USER 与 SUPERVISOR 角色隔离"]
+        W4["TicketController / ApprovalController / GlobalExceptionHandler
+        入参校验 · 统一异常兜底 · SSE 实时推送"]
     end
 
     subgraph CORE["3. 核心业务与 Agent 编排层"]
-        C1["TicketService + TicketStateMachine<br/>工单防重 · 多用户归属校验 · 8状态白名单流转"]
-        C2["AgentOrchestratorService<br/>意图分流 · 只读查库 · 挂起后冷恢复"]
-        C3["ContextLayerManager (八层上下文引擎)<br/>L1-L2静态前缀 · L4压缩 · L6只追加 · L7状态Diff · 命中率统计"]
-        C4["HighRiskToolRiskAspect (Spring AOP) + HighRiskToolInterceptor<br/>高危工具拦截 · 金额硬边界风控 · 原子落快照挂起"]
-        C5["ApprovalService + ExecutionEngineService<br/>锁包短事务 · 乐观锁防并发 · 异步指数退避重试 (最多3次)"]
-        C6["兜底定时扫描器 (@Scheduled)<br/>ApprovalTimeoutScanner (超时关闭) / StuckExecutionRecoveryScanner (卡死流水恢复)"]
+        C1["TicketService + TicketStateMachine
+        工单防重 · 多用户归属校验 · 8状态白名单流转"]
+        C2["AgentOrchestratorService
+        意图分流 · 只读查库 · 挂起后冷恢复"]
+        C3["ContextLayerManager 八层上下文引擎
+        L1-L2静态前缀 · L4压缩 · L6只追加 · L7状态Diff · 命中率统计"]
+        C4["HighRiskToolRiskAspect + HighRiskToolInterceptor
+        Spring AOP 拦截高危工具 · 金额硬边界风控 · 原子落快照挂起"]
+        C5["ApprovalService + ExecutionEngineService
+        锁包短事务 · 乐观锁防并发 · 异步指数退避重试"]
+        C6["兜底定时扫描器 Scheduled
+        ApprovalTimeoutScanner 超时关单 · StuckExecutionRecoveryScanner 卡死恢复"]
     end
 
-    subgraph INFRA["4. 存储与基础设施适配层 (端口-适配器)"]
-        I1["MyBatis-Plus + 数据库 (8张表)<br/>工单 / 快照 / 审批单 / 幂等流水 UNIQUE / 审计日志 / 模拟订单与规则"]
-        I2["DistributedLockPort<br/>local: 内存锁 | docker: Redisson"]
-        I3["AsyncTaskQueuePort<br/>local: 内存线程池 | docker: RabbitMQ"]
-        I4["MockPaymentService<br/>模拟下游退款/补发接口 (按幂等键去重)"]
+    subgraph INFRA["4. 存储与基础设施适配层"]
+        I1["MyBatis-Plus + 数据库 8张表
+        工单 · 快照 · 审批单 · 幂等流水 UNIQUE · 审计日志"]
+        I2["DistributedLockPort
+        local 内存锁 / docker Redisson"]
+        I3["AsyncTaskQueuePort
+        local 内存线程池 / docker RabbitMQ"]
+        I4["MockPaymentService
+        模拟下游退款与补发接口 按幂等键去重"]
     end
 
     U1 --> W1
     U1 --> W2
     U2 --> W1
     U2 --> W2
-    W2 --> W3 --> W4
+    W2 --> W3
+    W3 --> W4
     W4 --> C1
     W4 --> C5
     C1 --> C2
@@ -108,42 +125,69 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Start(["买家进入 / 页面<br/>获取 USER 角色 JWT + TraceId"]) --> Create["发起售后工单 POST /api/v1/tickets<br/>校验订单归属防越权 · 锁防重复建单"]
-    Create --> Chat["发送售后消息 (SSE 流式接口)<br/>状态流转: CREATED -> AGENT_ANALYZING"]
-    Chat --> ReadOnly["调用只读工具核查事实<br/>查订单 · 查网盘下载次数 · 查售后规则"]
-    ReadOnly --> KV["构建八层上下文并计算 KV 命中率<br/>实时推送 kv_cache 事件到前端"]
+    Start(["买家进入主页 /
+    获取 USER 角色 JWT + TraceId"]) --> Create["发起售后工单 POST /api/v1/tickets
+    校验订单归属防越权 · 锁防重复建单"]
+    Create --> Chat["发送售后消息 SSE 流式接口
+    状态流转: CREATED → AGENT_ANALYZING"]
+    Chat --> ReadOnly["调用只读工具核查事实
+    查订单 · 查网盘下载次数 · 查售后规则"]
+    ReadOnly --> KV["构建八层上下文并计算 KV 命中率
+    实时推送 kv_cache 事件到前端"]
     KV --> Intent{"判断意图类型"}
 
-    Intent -->|"普通只读咨询 (查提取码/问规则)"| ConsultReply["生成回复并落快照<br/>状态: COMPLETED"]
-    ConsultReply --> ConsultEnd(["SSE 打字机推送完成<br/>未结算工单支持继续追问"])
+    Intent -->|"普通只读咨询"| ConsultReply["生成回复并落快照
+    状态: COMPLETED"]
+    ConsultReply --> ConsultEnd(["SSE 打字机推送完成
+    未结算工单支持继续追问"])
 
-    Intent -->|"涉及资金或补发 (退款/补券/换发网盘)"| AOP["Spring AOP 拦截 @ToolRisk(HIGH)<br/>物理阻断直接执行"]
-    AOP --> Boundary{"硬边界风控校验<br/>退款 <= 实付额 且 补券 <= 50元"}
+    Intent -->|"涉及资金或补发"| AOP["Spring AOP 拦截 ToolRisk HIGH
+    物理阻断直接执行"]
+    AOP --> Boundary{"硬边界风控校验
+    退款不超过实付额 且 补券不超过50元"}
 
-    Boundary -->|"超额或 Prompt 注入"| Block["直接拒绝并写 SECURITY_INTERCEPTED 审计日志<br/>零资金泄露"]
-    Block --> BlockEnd(["SSE 推送 security_blocked<br/>前端红灯拦截提示"])
+    Boundary -->|"超额或 Prompt 注入"| Block["直接拒绝并写 SECURITY_INTERCEPTED 审计日志
+    零资金泄露"]
+    Block --> BlockEnd(["SSE 推送 security_blocked
+    前端红灯拦截提示"])
 
-    Boundary -->|"参数合规"| Suspend["单个本地事务原子挂起:<br/>1. 工单 -> PENDING_APPROVAL<br/>2. 落库 agent_checkpoint 快照<br/>3. 生成 approval_task 审批单<br/>4. 投递超时关闭延迟任务"]
-    Suspend --> WaitHuman["主管进入 /approvals 查看证据链<br/>携带 SUPERVISOR 角色 JWT"]
+    Boundary -->|"参数合规"| Suspend["单个本地事务原子挂起
+    1. 工单 → PENDING_APPROVAL
+    2. 落库 agent_checkpoint 快照
+    3. 生成 approval_task 审批单
+    4. 投递超时关闭延迟任务"]
+    Suspend --> WaitHuman["主管进入 /approvals 查看证据链
+    携带 SUPERVISOR 角色 JWT"]
 
-    WaitHuman --> Decision{"主管终审决定 / 超时"}
+    WaitHuman --> Decision{"主管终审决定或超时"}
 
-    Decision -->|"超时未处理"| Expire["延迟任务或定时扫描器触发<br/>审批单/工单 -> EXPIRED"]
+    Decision -->|"超时未处理"| Expire["延迟任务或定时扫描器触发
+    审批单与工单 → EXPIRED"]
 
-    Decision -->|"驳回 (填写驳回原因)"| RejectLock["抢分布式锁 -> 短事务 + 乐观锁<br/>审批单/工单 -> REJECTED"]
-    RejectLock --> RejectResume["事务外重载数据库快照<br/>写入带驳回原因的安抚回复"]
+    Decision -->|"驳回并填写原因"| RejectLock["抢分布式锁 → 短事务 + 乐观锁
+    审批单与工单 → REJECTED"]
+    RejectLock --> RejectResume["事务外重载数据库快照
+    写入带驳回原因的安抚回复"]
     RejectResume --> FinalSync
 
-    Decision -->|"同意 (支持改参如5折退)"| ApproveLock["抢分布式锁 -> 短事务 + 乐观锁<br/>校验新金额 <= 实付额 · 写入 final_params_json<br/>插 execution_ledger (UNIQUE 幂等键)"]
-    ApproveLock --> AsyncExec["事务提交后异步投递执行队列<br/>按 final_params_json 调用下游"]
-    AsyncExec --> Retry{"调用是否成功?"}
-    Retry -->|"失败且未满3次"| Backoff["指数退避重试<br/>透传同一 idempotency_key 防重复扣款"]
+    Decision -->|"同意 支持改参如5折退"| ApproveLock["抢分布式锁 → 短事务 + 乐观锁
+    校验新金额不超过实付额 · 写入 final_params_json
+    插 execution_ledger 唯一幂等键"]
+    ApproveLock --> AsyncExec["事务提交后异步投递执行队列
+    按 final_params_json 调用下游"]
+    AsyncExec --> Retry{"调用是否成功"}
+    Retry -->|"失败且未满3次"| Backoff["指数退避重试
+    透传同一 idempotency_key 防重复扣款"]
     Backoff --> AsyncExec
-    Retry -->|"3次仍失败"| Fail["状态 -> EXECUTION_FAILED<br/>写告警日志供后续排查"]
-    Retry -->|"成功"| SuccessResume["更新流水 SUCCESS + 外部流水号<br/>重载快照注入真实结果 · 工单 -> COMPLETED"]
+    Retry -->|"3次仍失败"| Fail["状态 → EXECUTION_FAILED
+    写告警日志供后续排查"]
+    Retry -->|"成功"| SuccessResume["更新流水 SUCCESS + 外部流水号
+    重载快照注入真实结果 · 工单 → COMPLETED"]
     SuccessResume --> FinalSync
 
-    FinalSync(["结果双通道送达买家:<br/>1. 在线时 SSE 实时推送<br/>2. 刷新或返回 / 时查库完整恢复对话与状态"])
+    FinalSync(["结果双通道送达买家
+    1. 在线时 SSE 实时推送
+    2. 刷新或返回主页时查库完整恢复对话与状态"])
 ```
 
 ## 自动化测试覆盖（22 个用例）
