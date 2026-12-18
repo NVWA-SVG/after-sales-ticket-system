@@ -23,6 +23,8 @@ public class AfterSalesProperties {
     private Retry retry = new Retry();
     @Valid
     private Security security = new Security();
+    @Valid
+    private Text2Sql text2sql = new Text2Sql();
 
     public Agent getAgent() { return agent; }
     public void setAgent(Agent agent) { this.agent = agent; }
@@ -34,6 +36,8 @@ public class AfterSalesProperties {
     public void setRetry(Retry retry) { this.retry = retry; }
     public Security getSecurity() { return security; }
     public void setSecurity(Security security) { this.security = security; }
+    public Text2Sql getText2sql() { return text2sql; }
+    public void setText2sql(Text2Sql text2sql) { this.text2sql = text2sql; }
 
     public static class Agent {
         private boolean llmEnabled = false;
@@ -110,5 +114,17 @@ public class AfterSalesProperties {
         public void setJwtSecret(String jwtSecret) { this.jwtSecret = jwtSecret; }
         public long getJwtExpireSeconds() { return jwtExpireSeconds; }
         public void setJwtExpireSeconds(long jwtExpireSeconds) { this.jwtExpireSeconds = jwtExpireSeconds; }
+    }
+
+    public static class Text2Sql {
+        @Min(1)
+        private int maxRows = 100;
+        @Min(1)
+        private int queryTimeoutSeconds = 5;
+
+        public int getMaxRows() { return maxRows; }
+        public void setMaxRows(int maxRows) { this.maxRows = maxRows; }
+        public int getQueryTimeoutSeconds() { return queryTimeoutSeconds; }
+        public void setQueryTimeoutSeconds(int queryTimeoutSeconds) { this.queryTimeoutSeconds = queryTimeoutSeconds; }
     }
 }

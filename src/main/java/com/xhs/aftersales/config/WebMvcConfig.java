@@ -24,7 +24,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .order(1);
 
         registry.addInterceptor(jwtAuthInterceptor)
-                .addPathPatterns("/api/v1/tickets/**", "/api/v1/approvals/**")
+                .addPathPatterns("/api/v1/tickets/**", "/api/v1/approvals/**", "/api/v1/text2sql/**")
                 .order(2);
     }
 }

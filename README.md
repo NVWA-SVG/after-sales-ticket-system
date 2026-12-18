@@ -11,6 +11,7 @@
 - **MyBatis 与声明式事务**：8 张表（含 4 张核心引擎表 + 3 张模拟业务表 + 1 张审计表），`#{}` 参数化 SQL 防注入、`@Version` 乐观锁与短事务提交后投递异步任务。
 - **分布式锁、现代 MQ 与超时双保险**：`DistributedLockPort`（Local / Redisson）+ `AsyncTaskQueuePort`（虚拟线程 / RabbitMQ），并配合 `@Scheduled` 分布式定时扫描 `ApprovalTimeoutScanner` 处理审批超时兜底。
 - **八层上下文分层与前缀 KV Cache 优化**：L1-L2 静态前缀、L3-L5 会话快照与超阈值压缩（`compaction_epoch`）、L6 Append-Only 历史轨、L7 状态增量 Diff 与幂等守卫、L8 当前输入，`GET /api/v1/tickets/{ticketId}/context-metrics` 实时查看命中率。
+- **确定性 DQL 智能问数（Text2SQL）**：主管工作台内置自然语言问数（`POST /api/v1/text2sql/query`），基于语义层外键属性化点号路径与多事实表按维对齐编译多表 JOIN，彻底消除大模型猜表幻觉，并经只读安全审查沙盒（拦截 DML/DDL/堆叠分号、隔离 `agent_checkpoint`、强加 `LIMIT`、买家行级 `user_id` 隔离与 `audit_log` 审计）。
 
 ## 快速运行与验收测试
 
@@ -190,7 +191,8 @@ flowchart TD
     2. 刷新或返回主页时查库完整恢复对话与状态"])
 ```
 
-## 自动化测试覆盖（22 个用例）
+## 自动化测试覆盖（29 个用例）
 
 - **纯单元测试（`CoreUnitTest`，3 个）**：状态机 8 状态合法流转与已结算终局锁定、确定性 JSON 序列化前缀哈希稳定性、JWT 签发/验签与防篡改。
 - **Spring Boot 集成测试（`AfterSalesAcceptanceTest`，19 个）**：100 线程并发抢批幂等、主管改参金额一致性、下游异常指数退避重试幂等、挂起快照冷重启恢复、超额退款与 Prompt 注入硬边界拦截、审批超时扫描关单、卡死 `PROCESSING` 流水恢复、Spring AOP `@ToolRisk(HIGH)` 拦截验证、八层 KV Cache 跨会话复用 / 多轮命中率 >= 70% / 达阈值压缩 / `stateVersion` 幂等 Diff 守卫、JWT 角色权限隔离、`@Valid` 与 `X-Trace-Id` 传播、IDOR 防越权、页面路由禁缓存与清缓存响应头、多用户工单列表隔离与驳回历史恢复。
+- **Text2SQL 评估与安全测试（`Text2SqlAcceptanceTest`，7 个）**：10 类典型业务问题基准测试（语法准确率 100%、执行准确率 100%）、4 表长路径外键关联、聚合 `WHERE` 与 `HAVING` 自动分离、多事实表按维对齐防笛卡尔积数据翻倍、SQL 注入与敏感表 `agent_checkpoint` 拦截及 `TEXT2SQL_BLOCKED` 审计落库、普通买家行级数据隔离与禁查审计日志、以及 `SqlSecurityReviewer` 直接拦截校验。

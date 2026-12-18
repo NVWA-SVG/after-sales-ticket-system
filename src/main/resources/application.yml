@@ -51,3 +51,6 @@ app:
     jwt-enabled: ${APP_JWT_ENABLED:true}
     jwt-secret: ${APP_JWT_SECRET:xhs-aftersales-jwt-secret-key-2026-prod-min32chars}
     jwt-expire-seconds: 7200
+  text2sql:
+    max-rows: 100
+    query-timeout-seconds: 5

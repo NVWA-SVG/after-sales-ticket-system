@@ -178,6 +178,40 @@
         td { padding: 11px 12px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
         tr:hover td { background: #fafbff; }
 
+        /* Text2SQL Intelligent BI Card */
+        .t2s-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .t2s-input {
+            flex: 1; min-width: 260px; padding: 10px 13px !important; border-radius: 10px !important;
+            font-size: 13.5px !important;
+        }
+        .t2s-examples { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 14px; }
+        .t2s-chip {
+            padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+            background: #f8fafc; color: #334155; border: 1px solid var(--border);
+        }
+        .t2s-chip:hover { background: var(--primary-soft); color: var(--primary); border-color: #c7d2fe; }
+        .t2s-chip.danger { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+        .t2s-summary {
+            padding: 12px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 12px;
+            border: 1px solid #c7d2fe; background: var(--primary-soft); color: #1e1b4b;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+        }
+        .t2s-summary.blocked { border-color: #fecaca; background: var(--danger-soft); color: #991b1b; }
+        .t2s-details {
+            border: 1px solid var(--border); border-radius: 10px; background: #f8fafc;
+            padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px;
+        }
+        .t2s-details summary { cursor: pointer; font-weight: 700; color: #334155; }
+        .t2s-meta-grid { display: grid; gap: 8px; margin-top: 10px; }
+        .t2s-pre {
+            margin: 4px 0 0; padding: 10px 12px; border-radius: 8px; background: #0f172a; color: #e2e8f0;
+            font-family: ui-monospace, Consolas, monospace; font-size: 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+        }
+        .schema-box {
+            margin-bottom: 14px; padding: 12px 14px; border-radius: 10px; background: #f8fafc;
+            border: 1px dashed #cbd5e1; font-size: 12.5px; display: none;
+        }
+
         .toast {
             position: fixed; right: 24px; bottom: 24px; z-index: 50;
             padding: 12px 18px; border-radius: 12px; font-size: 13px; font-weight: 600;
@@ -263,6 +297,36 @@
             </div>
         </div>
         <div id="approvalList" class="approval-list"></div>
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">智能问数 · Text2SQL（DQL 确定性编译）</div>
+                <div class="card-hint">基于语义层外键属性化与按维对齐自动推导多表 JOIN，彻底消除大模型猜表幻觉，并经只读安全沙盒审查</div>
+            </div>
+            <div class="toolbar">
+                <button class="mini" onclick="toggleSchemaBox()">查看语义层白名单</button>
+            </div>
+        </div>
+
+        <div id="schemaBox" class="schema-box"></div>
+
+        <div class="t2s-bar">
+            <input id="t2sInput" class="t2s-input" type="text" placeholder="输入自然语言问数，例如：按年级同时统计订单数、工单数和已成功退款总额（回车查询）">
+            <button class="primary" onclick="runText2Sql()">智能问数</button>
+        </div>
+
+        <div id="t2sExamples" class="t2s-examples"></div>
+
+        <div id="t2sResultArea" style="display:none;">
+            <div id="t2sSummary" class="t2s-summary"></div>
+            <details id="t2sDetails" class="t2s-details">
+                <summary>查看 DQL 确定性编译链路、参数化 SQL 与安全审查清单</summary>
+                <div class="t2s-meta-grid" id="t2sMetaGrid"></div>
+            </details>
+            <div id="t2sTableWrap" style="overflow-x:auto;"></div>
+        </div>
     </section>
 
     <section class="card">
@@ -569,7 +633,9 @@ function renderAuditTables() {
         auditBody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#64748b;padding:24px;">暂无安全与审计日志。</td></tr>';
     } else {
         auditBody.innerHTML = logs.map(log => {
-            const isSec = String(log.eventType || '').includes('SECURITY') || String(log.eventType || '').includes('REJECT');
+            const isSec = String(log.eventType || '').includes('SECURITY')
+                || String(log.eventType || '').includes('REJECT')
+                || String(log.eventType || '').includes('BLOCKED');
             const badge = isSec ? `<span class="chip danger">${escHtml(log.eventType)}</span>` : `<code>${escHtml(log.eventType)}</code>`;
             return `
                 <tr>
@@ -695,11 +761,134 @@ async function rejectTask(id) {
     loadAll();
 }
 
+let schemaLoaded = false;
+
+async function toggleSchemaBox() {
+    const box = document.getElementById('schemaBox');
+    const isVisible = box.style.display === 'block';
+    if (isVisible) {
+        box.style.display = 'none';
+        return;
+    }
+    box.style.display = 'block';
+    if (schemaLoaded) return;
+
+    const token = await ensureSupervisorToken();
+    const res = await fetch('/api/v1/text2sql/schema', {
+        headers: { 'Authorization': `Bearer ${token}` }
+    });
+    updateTrace(res);
+    const data = await res.json();
+    const entitiesHtml = (data.entities || []).map(e => {
+        const fieldNames = Object.entries(e.fields || {}).map(([k, f]) => `${k}(${f.label})`).join('、');
+        const supTag = e.supervisorOnly ? ' <span class="chip warn">仅主管</span>' : '';
+        return `<div style="margin-bottom:6px;"><code>${escHtml(e.logicalName)}</code> → <code>${escHtml(e.tableName)}</code>（${escHtml(e.chineseName)}）${supTag}<br><small style="color:#64748b;">字段：${escHtml(fieldNames)}</small></div>`;
+    }).join('');
+    box.innerHTML = `<div class="section-label">已注册语义白名单（已物理隔离敏感表：${escHtml((data.excludedSensitiveTables || []).join(', '))}）</div>${entitiesHtml}`;
+    schemaLoaded = true;
+}
+
+async function loadText2SqlExamples() {
+    const token = await ensureSupervisorToken();
+    const res = await fetch('/api/v1/text2sql/examples', {
+        headers: { 'Authorization': `Bearer ${token}` }
+    });
+    updateTrace(res);
+    if (!res.ok) return;
+    const examples = await res.json();
+    const wrap = document.getElementById('t2sExamples');
+    wrap.innerHTML = examples.map((ex, idx) => {
+        const isDanger = ex.tag === '安全拦截';
+        return `<button type="button" class="t2s-chip ${isDanger ? 'danger' : ''}" data-q="${escHtml(ex.question)}" onclick="runExampleQuery(this)">[${escHtml(ex.tag)}] ${escHtml(ex.label)}</button>`;
+    }).join('');
+}
+
+function runExampleQuery(btn) {
+    const q = btn.getAttribute('data-q') || '';
+    document.getElementById('t2sInput').value = q;
+    runText2Sql();
+}
+
+async function runText2Sql() {
+    const q = document.getElementById('t2sInput').value.trim();
+    if (!q) {
+        showToast('请先输入自然语言查询问题', true);
+        return;
+    }
+    const token = await ensureSupervisorToken();
+    const res = await fetch('/api/v1/text2sql/query', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ question: q })
+    });
+    updateTrace(res);
+    const data = await res.json();
+
+    const area = document.getElementById('t2sResultArea');
+    const summaryEl = document.getElementById('t2sSummary');
+    const detailsEl = document.getElementById('t2sDetails');
+    const metaGrid = document.getElementById('t2sMetaGrid');
+    const tableWrap = document.getElementById('t2sTableWrap');
+    area.style.display = 'block';
+
+    if (!res.ok) {
+        summaryEl.className = 't2s-summary blocked';
+        summaryEl.innerHTML = `<div><strong>已安全拦截：</strong>${escHtml(data.message || '查询失败')}</div><span class="chip danger">${escHtml(data.error || 'BLOCKED')} · TraceId=${escHtml(data.traceId || '-')}</span>`;
+        detailsEl.style.display = 'none';
+        tableWrap.innerHTML = '';
+        await loadAll();
+        return;
+    }
+
+    summaryEl.className = 't2s-summary';
+    summaryEl.innerHTML = `<div><strong>${escHtml(data.summary)}</strong></div><div style="display:flex;gap:6px;flex-wrap:wrap;"><span class="chip primary">${escHtml(data.queryMode)}</span><span class="chip ok">${data.rowCount} 行 · ${data.latencyMs}ms</span></div>`;
+
+    detailsEl.style.display = 'block';
+    const joinList = (data.joinPaths || []).length > 0
+        ? data.joinPaths.map(j => `<div>• <code>${escHtml(j)}</code></div>`).join('')
+        : '<div>• 单表查询（无需关联）</div>';
+    const checkList = (data.securityChecks || []).map(c => `<div>✓ ${escHtml(c)}</div>`).join('');
+
+    metaGrid.innerHTML = `
+        <div><strong>规范化意图 (${escHtml(data.templateId)})：</strong>${escHtml(data.normalizedIntent)}</div>
+        <div><strong>DQL 语义表达：</strong><code>${escHtml(data.dqlExpression)}</code></div>
+        <div><strong>自动推导关联路径：</strong>${joinList}</div>
+        <div><strong>参数化只读 SQL：</strong><pre class="t2s-pre">${escHtml(data.sql)}</pre></div>
+        <div><strong>绑定参数：</strong><code>${escHtml(JSON.stringify(data.params || []))}</code></div>
+        <div><strong>安全沙盒审查：</strong><div style="color:#059669;margin-top:4px;">${checkList}</div></div>
+    `;
+
+    const cols = data.columns || [];
+    const rows = data.rows || [];
+    if (rows.length === 0) {
+        tableWrap.innerHTML = '<div class="empty-state">查询执行成功，当前条件下暂无匹配记录。</div>';
+    } else {
+        const thead = `<tr>${cols.map(c => `<th>${escHtml(c.label)}<br><small style="color:#94a3b8;font-weight:500;">${escHtml(c.key)}</small></th>`).join('')}</tr>`;
+        const tbody = rows.map(r => `<tr>${cols.map(c => {
+            const v = r[c.key];
+            return `<td>${v === null || v === undefined ? '-' : escHtml(String(v))}</td>`;
+        }).join('')}</tr>`).join('');
+        tableWrap.innerHTML = `<table><thead>${thead}</thead><tbody>${tbody}</tbody></table>`;
+    }
+
+    await loadAll();
+}
+
+document.getElementById('t2sInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+        runText2Sql();
+    }
+});
+
 window.addEventListener('pageshow', (e) => {
     if (e.persisted) window.location.reload();
 });
 
 loadAll();
+loadText2SqlExamples();
 </script>
 </body>
 </html>

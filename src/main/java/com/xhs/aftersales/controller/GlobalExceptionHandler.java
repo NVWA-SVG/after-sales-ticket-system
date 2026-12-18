@@ -3,6 +3,7 @@ package com.xhs.aftersales.controller;
 import com.xhs.aftersales.security.ForbiddenException;
 import com.xhs.aftersales.security.UnauthorizedException;
 import com.xhs.aftersales.statemachine.IllegalStateTransitionException;
+import com.xhs.aftersales.text2sql.Text2SqlSecurityException;
 import com.xhs.aftersales.web.TraceIdInterceptor;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.MDC;
@@ -39,6 +40,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleForbidden(
             ForbiddenException ex, HttpServletRequest request) {
         return build(HttpStatus.FORBIDDEN, "FORBIDDEN", ex.getMessage(), null, request);
+    }
+
+    @ExceptionHandler(Text2SqlSecurityException.class)
+    public ResponseEntity<Map<String, Object>> handleText2SqlSecurity(
+            Text2SqlSecurityException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "TEXT2SQL_SECURITY_BLOCKED", ex.getMessage(), null, request);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
