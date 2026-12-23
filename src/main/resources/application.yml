@@ -9,6 +9,12 @@ spring:
   threads:
     virtual:
       enabled: true
+  datasource:
+    hikari:
+      maximum-pool-size: 24
+      minimum-idle: 8
+      connection-timeout: 15000
+      idle-timeout: 300000
 
 mybatis-plus:
   configuration:

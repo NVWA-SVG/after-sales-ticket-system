@@ -191,8 +191,10 @@ flowchart TD
     2. 刷新或返回主页时查库完整恢复对话与状态"])
 ```
 
-## 自动化测试覆盖（29 个用例）
+## 自动化测试覆盖（38 个用例）
 
 - **纯单元测试（`CoreUnitTest`，3 个）**：状态机 8 状态合法流转与已结算终局锁定、确定性 JSON 序列化前缀哈希稳定性、JWT 签发/验签与防篡改。
 - **Spring Boot 集成测试（`AfterSalesAcceptanceTest`，19 个）**：100 线程并发抢批幂等、主管改参金额一致性、下游异常指数退避重试幂等、挂起快照冷重启恢复、超额退款与 Prompt 注入硬边界拦截、审批超时扫描关单、卡死 `PROCESSING` 流水恢复、Spring AOP `@ToolRisk(HIGH)` 拦截验证、八层 KV Cache 跨会话复用 / 多轮命中率 >= 70% / 达阈值压缩 / `stateVersion` 幂等 Diff 守卫、JWT 角色权限隔离、`@Valid` 与 `X-Trace-Id` 传播、IDOR 防越权、页面路由禁缓存与清缓存响应头、多用户工单列表隔离与驳回历史恢复。
 - **Text2SQL 评估与安全测试（`Text2SqlAcceptanceTest`，7 个）**：10 类典型业务问题基准测试（语法准确率 100%、执行准确率 100%）、4 表长路径外键关联、聚合 `WHERE` 与 `HAVING` 自动分离、多事实表按维对齐防笛卡尔积数据翻倍、SQL 注入与敏感表 `agent_checkpoint` 拦截及 `TEXT2SQL_BLOCKED` 审计落库、普通买家行级数据隔离与禁查审计日志、以及 `SqlSecurityReviewer` 直接拦截校验。
+- **本地并发与事务压测（`ConcurrencyAndTransactionStressTest`，5 个）**：基于 Java 21 虚拟线程覆盖 64 线程并发建单防重、100 线程“同意 vs 驳回”混合互斥抢夺、非法改参事务回滚与锁释放防死锁、绕过应用锁直测数据库 `@Version` 乐观锁与 `UNIQUE` 唯一索引防线（32 线程）、120 虚拟线程混合并发读与 HikariCP 零连接泄漏检查。
+- **真中间件 Docker 压测（`DockerMiddlewareStressTest`，4 个，默认随 `RUN_DOCKER_IT=true` 启用）**：在真实 MySQL 8.0 + Redis 7（Redisson）+ RabbitMQ 3.13 容器上验证 60 线程混合“同意 vs 驳回”竞态、非法改参回滚与 Redisson 解锁重试、100 虚拟线程并发 Text2SQL 查询与连接池归零。双击根目录的 `运行_Docker并发压测.cmd` 可一键运行（自动停启 `app` 容器避免竞争消费）。
